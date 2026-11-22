@@ -18,6 +18,9 @@
 - [Jogging](Jogging)
 - [Console and MDI commands](Console-and-MDI-commands)
 - [Probing and levelling](Probing-and-levelling)
+- [During a print](During-a-print)
+- [Calibration](Calibration)
+- [Tuning the printer](Tuning-the-printer)
 - [Programs and slicers](Programs-and-slicers)
 - [HAL tools](HAL-tools)
 
@@ -30,3 +33,5 @@
 **Help**
 
 - [Troubleshooting](Troubleshooting)
+- [Permissions](Permissions)
+- [Assistant tools (MCP)](Assistant-tools-MCP)
