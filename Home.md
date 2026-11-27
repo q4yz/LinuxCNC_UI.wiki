@@ -33,6 +33,8 @@ GitHub* opens the page's source.
 - [Tuning the printer](Tuning-the-printer)
 - [Programs and slicers](Programs-and-slicers)
 - [HAL tools](HAL-tools)
+- [Accounts and logins](Accounts-and-logins)
+- [ACE Pro (multi-colour)](ACE-Pro-multi-colour)
 
 ## Architecture
 
