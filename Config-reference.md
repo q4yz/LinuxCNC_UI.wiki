@@ -37,7 +37,15 @@ The board (a Remora board on SPI, Ethernet, a CAN node, a VFD). One `[mcu]`; mor
 #SPI_clk_div: 64
 #   Instead of SPI_freq: the bcm2835 clock divider (Pi 3 / 4).
 #PRU_base_freq: 40000
-#   The board's base thread in Hz; 20000 on a Manta M8P (STM32G0).
+#   The board's base thread in Hz; 20000 on a Manta M8P v1 (STM32G0), 40000 on the
+#   Manta M8P V2.0 (STM32H723) and an Octopus. Also the most steps
+#   per second a motor gets: at 20000 and 80 steps/mm a motor turns at most 250 mm/s.
+#step_rate:
+#   The most steps per second per motor, above PRU_base_freq, 10000 to 100000. Only for
+#   firmware that makes the steps on its step timer ("Step Generator": "Interrupt", the
+#   default where the board has one, e.g. an STM32H7); the base thread stays at
+#   PRU_base_freq. Unset: PRU_base_freq. On the STM32G0 (Manta M8P v1) leave it unset:
+#   the M0+ has little time to spare for more steps.
 #spi_cs_pin:
 #spi_cs_chip:
 #   Chip select on a host GPIO and its gpiochip (the CB1 has none on the header), e.g. PC10.
@@ -95,7 +103,10 @@ Klipper's `[printer]`.
 #   cartesian or corexy.
 #max_velocity:
 #max_accel:
-#   mm/s, mm/s² — the X / Y defaults when a stepper has none.
+#   mm/s, mm/s² — the X / Y defaults when a stepper has none. A Remora motor's speed is
+#   capped at 90 % of what its step rate allows (PRU_base_freq or step_rate / steps per
+#   mm). On corexy the path speed is capped further, at the slowest X / Y motor's cap
+#   / √2: a belt motor runs at X + Y, up to √2 times the head's speed on a diagonal.
 #max_z_velocity:
 #max_z_accel:
 #minimum_cruise_ratio:
@@ -174,8 +185,26 @@ A homing routine: the Home buttons, `G28` and a program's start G-code run it.
 [homing_override]
 gcode:
 #   G-code lines (indented). G28 X / Y / Z home those axes; it runs unhomed.
+#   Z_TILT_ADJUST, BED_MESH_CALIBRATE [ADAPTIVE=1] and G29 (both) work too.
 #axes: xyz
 #   Axes whose home button runs it.
+```
+
+### [safe_z_home]
+
+Z always homes at the same place: before Z homes (the routine's `G28 Z`, a bare `G28`, a
+print's homing, MDI) X and Y are homed if they are not, then go to this position. Without
+the section a Z that homes on the probe (`probe:z_virtual_endstop`) uses the bed centre with
+the probe over it; a Z switch homes where it stands.
+
+```ini
+[safe_z_home]
+home_xy_position: 117.5, 117.5
+#   Nozzle position for homing Z (mm).
+#speed: 50
+#   X / Y travel speed (mm/s).
+#z_hop: 0
+#   Lift Z this far before the X / Y move (mm), at z_hop_speed (default 15 mm/s).
 ```
 
 ## Extruders and heaters
@@ -222,10 +251,34 @@ control:
 #pid_Kd:
 min_temp:
 max_temp:
-#   The highest target the heater accepts.
+#   The highest target the heater accepts. Also the safety range: a reading
+#   below min_temp (default 5, an open thermistor) or above max_temp (default
+#   300 / 130 for a bed) turns the heater off and E-stops the machine.
 #max_power: 1.0
 #   Duty ceiling, 0.0 … 1.0.
 ```
+
+#### Heater safety
+
+Every heater with a sensor goes through the `heater` HAL component (Remora-m8p
+`LinuxCNC/Components/Heater`; `scripts/install_hal_components.sh` installs it). It
+runs in the servo thread, so it acts even when the UI or the host stalls:
+
+* the heater heats only while the board answers and the machine is out of E-stop;
+* **min / max temperature**: a reading outside `min_temp` … `max_temp` (or none) is a
+  fault, also while the heater is off, from 2 s after the board link came up;
+* **thermal runaway** (the heater's following error, Klipper's `verify_heater`): every
+  second the temperature is more than 5 °C below the target adds the difference to a
+  sum; at 120 °C·s it is a fault — a thermistor or heater fallen out of its block, a
+  strong draught. Back within 5 °C clears the sum. While heating up the temperature
+  must rise 2 °C every 20 s (a bed: 60 s), else the sum decides ("not heating at the
+  expected rate": a broken heater, fuse or wire).
+
+A fault turns the heater output off at once and, through the faults of all heaters
+chained into the E-stop latch, puts the machine in E-stop; every heater target goes to
+0 and the console names the heater and the reason. The E-stop cannot be reset while a
+temperature is still out of range. On top of this the Remora firmware switches a
+heater's PWM off by itself when its own reading leaves the range.
 
 ### [heater_bed]
 
@@ -275,6 +328,36 @@ moves on the extruder.
 #unretract_speed: 10
 ```
 
+### [adaptive_purge]
+
+What a file's `LINE_PURGE` (KAMP; `ADAPTIVE_PURGE` works too) becomes: a purge line just in front
+of the print — `purge_margin` before its front edge (lowest Y), centred on it in X, inside the
+X / Y travel. Every machine with an extruder has it, with these defaults (KAMP's names and values).
+Files uploaded before a change keep their old line: upload again.
+
+```ini
+[adaptive_purge]
+#purge_height: 0.8
+#   Z of the line (mm).
+#tip_distance: 0
+#   mm of filament pushed first, before the line (the tip back to the nozzle).
+#purge_margin: 10
+#   mm between the line and the print.
+#purge_amount: 30
+#   mm of filament; the line is as long (shorter at the bed's edge, less filament).
+#flow_rate: 12
+#   mm³/s while purging (sets the speed).
+```
+
+Slicer start G-code, Klipper style:
+
+```text
+G28
+BED_MESH_CALIBRATE ADAPTIVE=1
+M109 S[nozzle_temperature_initial_layer]
+LINE_PURGE
+```
+
 ### [filament_change]
 
 What `M600` does (not Klipper's: there M600 is a macro). Every machine with an extruder gets
@@ -308,7 +391,17 @@ pin:
 #z_offset:
 #   The nozzle's height above the bed when the probe triggers — measure it with
 #   PROBE_CALIBRATE. With Z homed on the probe it is Z at the trigger point.
+#second_speed: 1
+#   Every probe point is probed twice: fast (the command's speed) to find the bed,
+#   then at this speed (mm/s) from second_retract above it. 0 probes once.
+#second_retract: 1
+#   How far above the first trigger the slow pass starts (mm); raised further,
+#   0.5 mm at a time, while the probe still reports triggered.
 ```
+
+On a Remora board that also drives Z, the probe gets a **probe latch**: the board captures
+Z's step count at the trigger edge (40 kHz), and probing uses that instead of LinuxCNC's
+1 ms sample — see [Probing and levelling](Probing-and-levelling).
 
 ### [tool_length_sensor]
 

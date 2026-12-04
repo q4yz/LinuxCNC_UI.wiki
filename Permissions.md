@@ -13,7 +13,7 @@ For now every web user is **admin** (there are no logins yet).
 |---|---|---|---|---|---|
 | `machine.read` | machine state, positions, temperatures, I/O, progress | yes | yes | yes | yes |
 | `camera.view` | camera images | yes | yes | yes | yes |
-| `hal.read` | HAL pins, HAL editor, scope | yes | yes | yes | yes |
+| `hal.read` | HAL pins, scope | yes | yes | yes | yes |
 | `files.read` | G-code programs | yes | yes | yes | yes |
 | `config.read` | profiles, machine files, M-codes, LinuxCNC log | yes | yes | yes | yes |
 | `macros.read` | macros | yes | yes | yes | yes |
@@ -34,7 +34,7 @@ For now every web user is **admin** (there are no logins yet).
 | `settings.write` | change UI settings | yes | yes | - | - |
 | `macros.write` | edit macros | yes | - | - | - |
 | `session.control` | start, stop, switch LinuxCNC | yes | yes | - | - |
-| `hal.write` | save the HAL editor layout | yes | - | - | - |
+| `hal.write` | the Debug page (HAL tools) | yes | - | - | - |
 | `config.write` | profiles, machine generation, board upload, MCU reset | yes | - | - | - |
 | `system.update` | update the software | yes | - | - | - |
 | `users.manage` | users and roles | yes | - | - | - |
@@ -57,13 +57,19 @@ For now every web user is **admin** (there are no logins yet).
 | GET | `/api/v1/modules/camera/stream` | `camera.view` | yes |
 | GET | `/api/v1/modules/camera/stream/diagnostic` | `camera.view` | yes |
 | GET | `/api/v1/modules/camera/usb` | `camera.view` | yes |
+| GET | `/api/v1/timelapse` | `camera.view` | yes |
+| GET | `/api/v1/timelapse/{timelapse_id}/frames/{index}` | `camera.view` | yes |
+| GET | `/api/v1/timelapse/{timelapse_id}/video` | `camera.view` | yes |
 | POST | `/api/v1/modules/mcu/reset` | `config.write` | - |
 | POST | `/api/v1/modules/program/parse` | `config.write` | - |
+| DELETE | `/api/v1/jobs` | `files.write` | confirm |
+| DELETE | `/api/v1/jobs/{job_id}` | `files.write` | confirm |
+| DELETE | `/api/v1/timelapse/{timelapse_id}` | `files.write` | confirm |
+| POST | `/api/v1/timelapse/{timelapse_id}/save` | `files.write` | confirm |
 | GET | `/api/v1/hal/layout` | `hal.read` | yes |
 | GET | `/api/v1/hal/pins` | `hal.read` | yes |
 | POST | `/api/v1/hal/pins/values` | `hal.read` | yes |
 | WS | `/ws/hal-scope` | `hal.read` | yes |
-| PUT | `/api/v1/hal/layout` | `hal.write` | - |
 | DELETE | `/api/v1/ace/dryer` | `heaters.control` | confirm |
 | POST | `/api/v1/ace/dryer` | `heaters.control` | confirm |
 | POST | `/api/v1/ace/slots/{index}/feed` | `heaters.control` | confirm |
@@ -78,6 +84,7 @@ For now every web user is **admin** (there are no logins yet).
 | POST | `/api/v1/modules/machine_state/mdi` | `machine.motion` | confirm |
 | POST | `/api/v1/modules/machine_state/mode` | `machine.power` | confirm |
 | POST | `/api/v1/modules/machine_state/state` | `machine.power` | confirm |
+| POST | `/api/v1/modules/program/run_powered` | `machine.power` | confirm |
 | GET | `/` | `machine.read` | yes |
 | GET | `/api/v1/ace` | `machine.read` | yes |
 | GET | `/api/v1/base-thread/snapshot` | `machine.read` | yes |
@@ -85,6 +92,7 @@ For now every web user is **admin** (there are no logins yet).
 | GET | `/api/v1/bedmesh/enable` | `machine.read` | yes |
 | GET | `/api/v1/calibration` | `machine.read` | yes |
 | GET | `/api/v1/health` | `machine.read` | yes |
+| GET | `/api/v1/jobs` | `machine.read` | yes |
 | GET | `/api/v1/leds` | `machine.read` | yes |
 | GET | `/api/v1/modules/io` | `machine.read` | yes |
 | GET | `/api/v1/modules/machine_state/state` | `machine.read` | yes |
@@ -99,8 +107,11 @@ For now every web user is **admin** (there are no logins yet).
 | PUT | `/api/v1/print-tuning` | `machine.tune` | confirm |
 | PUT | `/api/v1/print-tuning/objects/{index}` | `machine.tune` | confirm |
 | POST | `/api/v1/modules/macros/{name}/start` | `macros.run` | confirm |
+| POST | `/api/v1/modules/macros/{name}/stop` | `macros.run` | confirm |
 | PUT | `/api/v1/leds/{led_id}` | `outputs.control` | confirm |
 | PUT | `/api/v1/modules/io/{pin_id}` | `outputs.control` | confirm |
+| POST | `/api/v1/mcode` | `program.run` | confirm |
+| POST | `/api/v1/modules/machine_state/mcode_error` | `program.run` | confirm |
 | POST | `/api/v1/modules/program/load` | `program.run` | confirm |
 | POST | `/api/v1/modules/program/pause` | `program.run` | confirm |
 | POST | `/api/v1/modules/program/pause_inspect` | `program.run` | confirm |
@@ -113,6 +124,9 @@ For now every web user is **admin** (there are no logins yet).
 
 | Method | Path | Permission | agent |
 |---|---|---|---|
+| GET | `/api/v1/auth/api-keys` | `account` | yes |
+| POST | `/api/v1/auth/api-keys` | `account` | yes |
+| DELETE | `/api/v1/auth/api-keys/{key_id}` | `account` | yes |
 | POST | `/api/v1/auth/login` | `account` | yes |
 | POST | `/api/v1/auth/logout-everywhere` | `account` | yes |
 | GET | `/api/v1/auth/me` | `account` | yes |
@@ -157,16 +171,21 @@ For now every web user is **admin** (there are no logins yet).
 | GET | `/api/v1/programs` | `files.read` | yes |
 | GET | `/api/v1/programs/content/{filename:path}` | `files.read` | yes |
 | GET | `/api/v1/programs/thumbnail/{filename:path}` | `files.read` | yes |
+| GET | `/api/connection` | `files.write` | confirm |
 | POST | `/api/files/local` | `files.write` | confirm |
+| GET | `/api/job` | `files.write` | confirm |
+| POST | `/api/login` | `files.write` | confirm |
+| GET | `/api/printer` | `files.write` | confirm |
+| GET | `/api/printerprofiles` | `files.write` | confirm |
+| GET | `/api/server` | `files.write` | confirm |
+| GET | `/api/settings` | `files.write` | confirm |
 | PUT | `/api/v1/programs/content/{filename:path}` | `files.write` | confirm |
 | POST | `/api/v1/programs/copy` | `files.write` | confirm |
 | POST | `/api/v1/programs/folder` | `files.write` | confirm |
 | PUT | `/api/v1/programs/rename` | `files.write` | confirm |
 | POST | `/api/v1/programs/upload` | `files.write` | confirm |
 | DELETE | `/api/v1/programs/{filename:path}` | `files.write` | confirm |
-| GET | `/api/connection` | `machine.read` | yes |
-| GET | `/api/job` | `machine.read` | yes |
-| GET | `/api/printer` | `machine.read` | yes |
+| GET | `/api/version` | `files.write` | confirm |
 | GET | `/api/v1/modules/bedmesh/defaults` | `machine.read` | yes |
 | GET | `/api/v1/modules/bedmesh/meshes` | `machine.read` | yes |
 | GET | `/api/v1/modules/bedmesh/meshes/{name}` | `machine.read` | yes |
@@ -188,14 +207,9 @@ For now every web user is **admin** (there are no logins yet).
 | DELETE | `/api/v1/settings/{key}` | `settings.write` | - |
 | PUT | `/api/v1/settings/{key}` | `settings.write` | - |
 | GET | `/` | `system.read` | yes |
-| POST | `/api/login` | `system.read` | yes |
-| GET | `/api/printerprofiles` | `system.read` | yes |
-| GET | `/api/server` | `system.read` | yes |
-| GET | `/api/settings` | `system.read` | yes |
 | GET | `/api/v1/system/releases` | `system.read` | yes |
 | GET | `/api/v1/system/update/status` | `system.read` | yes |
 | GET | `/api/v1/system/version` | `system.read` | yes |
-| GET | `/api/version` | `system.read` | yes |
 | POST | `/api/v1/system/update` | `system.update` | - |
 | GET | `/api/v1/users` | `users.manage` | - |
 | POST | `/api/v1/users` | `users.manage` | - |

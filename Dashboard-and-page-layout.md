@@ -36,6 +36,19 @@ a row); three columns starts off.
 | Camera | the camera stream |
 | Macros & NGC, M-Codes | run macros / user M-codes |
 
+The jog speed and the max speed are shown in **mm/s** or **mm/min**, as chosen under **Settings →
+Machine → Speed unit** (mm/s by default; each account its own). Display only: a G-code `F` word
+stays mm/min.
+
+**The 3D toolpath viewer:**
+- **Lines:** the program's lines are shaded by height (lower layers darker) and fade with
+  distance from the camera, so near and far lines and the layers stand apart. Printed lines are
+  pink, pending ones blue.
+- **Printed only:** the checkbox under the view buttons (Default / Top / Front / …) shows only
+  the part that already ran; off, the whole program.
+- **Jog buttons:** in the flat views, the viewer's jog buttons and keys are locked while a
+  program runs or is paused, or the machine is busy (MDI, homing, a macro).
+
 Machine panels only appear while the machine backend is reachable (LinuxCNC running); the
 console always shows — it explains why the machine is offline.
 
@@ -69,6 +82,14 @@ Leave the macro / component / output empty to hide the button.
 
 The **STOP** button is always in the top-right corner, over the page. A card row that passes
 under it moves its buttons left so nothing is covered.
+
+## When the device boots
+
+The UI's system service starts LinuxCNC with the default machine when the device boots, so the
+machine is ready without pressing *Start*. LinuxCNC always comes up in **E-stop**: nothing moves
+or heats until the E-stop is released (by you, or by a slicer job — see
+[Starting from the slicer](programs.md)). An admin switches this off in **Settings → Machine →
+Start LinuxCNC with the device**. Nothing starts when no default machine is selected yet.
 
 ## Temperatures
 
