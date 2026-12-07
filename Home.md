@@ -36,6 +36,7 @@ GitHub* opens the page's source.
 - [Macros](Macros)
 - [Accounts and logins](Accounts-and-logins)
 - [ACE Pro (multi-colour)](ACE-Pro-multi-colour)
+- [AMS (multi-colour on a Remora board)](AMS-multi-colour-on-a-Remora-board)
 
 ## Architecture
 
