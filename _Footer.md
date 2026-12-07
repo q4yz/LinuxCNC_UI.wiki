@@ -1,1 +1,1 @@
-Generated from [`docs/`](https://github.com/q4yz/LinuxCNC_UI/tree/main/docs) at commit [`220387c`](https://github.com/q4yz/LinuxCNC_UI/commit/220387cc764b17b67d67990a2f7849a730528d24) — edit the pages there, not here: changes made in the wiki are overwritten.
+Generated from [`docs/`](https://github.com/q4yz/LinuxCNC_UI/tree/main/docs) at commit [`c9b0240`](https://github.com/q4yz/LinuxCNC_UI/commit/c9b0240f0c35f753fb41ae5f9c5e41b98c52d9d3) — edit the pages there, not here: changes made in the wiki are overwritten.
